@@ -20,7 +20,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [sortBy, setSortBy] = useState('product_name');
+  const [sortBy, setSortBy] = useState('productName');
   const [sortOrder, setSortOrder] = useState('asc');
   const [total, setTotal] = useState(0);
 
@@ -33,9 +33,9 @@ export default function DashboardPage() {
         sort_by: sortBy,
         sort_order: sortOrder,
       });
-      setProducts(data.products);
-      setCategories(data.categories);
-      setTotal(data.total);
+      setProducts(data.products || []);
+      setCategories(data.categories || []);
+      setTotal(data.total || 0);
     } catch {
       toast.error('Failed to fetch products');
     } finally {
@@ -103,6 +103,15 @@ export default function DashboardPage() {
     );
   }
 
+  const columns = [
+    { key: 'productName', label: 'Product Name' },
+    { key: 'category', label: 'Category' },
+    { key: 'price', label: 'Price' },
+    { key: 'sales', label: 'Sales' },
+    { key: 'stock', label: 'Stock' },
+    { key: 'date', label: 'Date' },
+  ];
+
   return (
     <div className="animate-fade-in" data-testid="dashboard-page">
       {/* Header */}
@@ -162,13 +171,7 @@ export default function DashboardPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[#F4F4F5] hover:bg-[#F4F4F5]">
-              {[
-                { key: 'product_name', label: 'Product Name' },
-                { key: 'category', label: 'Category' },
-                { key: 'sales', label: 'Sales' },
-                { key: 'stock', label: 'Stock' },
-                { key: 'date', label: 'Date' },
-              ].map(({ key, label }) => (
+              {columns.map(({ key, label }) => (
                 <TableHead
                   key={key}
                   onClick={() => handleSort(key)}
@@ -187,7 +190,7 @@ export default function DashboardPage() {
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 5 }).map((_, j) => (
+                  {Array.from({ length: 6 }).map((_, j) => (
                     <TableCell key={j} className="px-4">
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
@@ -196,24 +199,27 @@ export default function DashboardPage() {
               ))
             ) : products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-sm text-slate-500">
+                <TableCell colSpan={6} className="text-center py-12 text-sm text-slate-500">
                   No products match your search criteria
                 </TableCell>
               </TableRow>
             ) : (
-              products.map((product) => (
+              products.map((product, idx) => (
                 <TableRow
-                  key={product.id}
+                  key={idx}
                   className="hover:bg-slate-50 transition-colors duration-150"
-                  data-testid={`product-row-${product.id}`}
+                  data-testid={`product-row-${idx}`}
                 >
                   <TableCell className="px-4 py-3 text-sm font-medium text-slate-900">
-                    {product.product_name}
+                    {product.productName}
                   </TableCell>
                   <TableCell className="px-4 py-3">
                     <Badge variant="outline" className="rounded-sm text-[11px] font-medium text-slate-600 border-slate-200 bg-transparent">
                       {product.category}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="px-4 py-3 font-mono text-sm text-slate-800">
+                    {formatCurrency(product.price)}
                   </TableCell>
                   <TableCell className="px-4 py-3 font-mono text-sm text-slate-800">
                     {formatCurrency(product.sales)}

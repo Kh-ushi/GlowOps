@@ -9,6 +9,7 @@ class GlowOpsAPITester:
     def __init__(self, base_url="https://inventory-nexus-13.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
+        self.api_v1_url = f"{base_url}/api/v1"
         self.tests_run = 0
         self.tests_passed = 0
         self.test_results = []
@@ -32,16 +33,34 @@ class GlowOpsAPITester:
         """Test GET /api/ health check"""
         try:
             response = requests.get(f"{self.api_url}/", timeout=10)
-            success = response.status_code == 200 and "GlowOps API running" in response.json().get("message", "")
+            success = response.status_code == 200 and "GlowOps API" in response.json().get("message", "")
             details = f"Status: {response.status_code}, Response: {response.json()}" if success else f"Status: {response.status_code}"
-            self.log_test("Health Check", success, details)
+            self.log_test("Health Check (/api/)", success, details)
             return success
         except Exception as e:
-            self.log_test("Health Check", False, str(e))
+            self.log_test("Health Check (/api/)", False, str(e))
+            return False
+
+    def test_health_endpoint(self):
+        """Test GET /api/health returns health status with uptime"""
+        try:
+            response = requests.get(f"{self.api_url}/health", timeout=10)
+            success = response.status_code == 200 and response.json().get("status") == "healthy"
+            if success:
+                data = response.json()
+                has_uptime = "uptime" in data
+                success = has_uptime
+                details = f"Status: {response.status_code}, Uptime: {data.get('uptime', 'N/A')}"
+            else:
+                details = f"Status: {response.status_code}"
+            self.log_test("Health Endpoint (/api/health)", success, details)
+            return success
+        except Exception as e:
+            self.log_test("Health Endpoint (/api/health)", False, str(e))
             return False
 
     def test_upload_valid_csv(self):
-        """Test POST /api/upload with valid CSV file"""
+        """Test POST /api/v1/upload with valid CSV file"""
         try:
             csv_path = Path("/tmp/test_cosmetics.csv")
             if not csv_path.exists():
@@ -50,10 +69,14 @@ class GlowOpsAPITester:
             
             with open(csv_path, 'rb') as f:
                 files = {'file': ('test_cosmetics.csv', f, 'text/csv')}
-                response = requests.post(f"{self.api_url}/upload", files=files, timeout=15)
+                response = requests.post(f"{self.api_v1_url}/upload", files=files, timeout=15)
             
             success = response.status_code == 200 and response.json().get("success") == True
-            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code == 200 else f"Status: {response.status_code}"
+            if success:
+                data = response.json()
+                details = f"Status: {response.status_code}, Count: {data.get('count', 'N/A')}, Message: {data.get('message', '')}"
+            else:
+                details = f"Status: {response.status_code}, Response: {response.text[:200]}"
             self.log_test("Upload Valid CSV", success, details)
             return success
         except Exception as e:
@@ -61,7 +84,7 @@ class GlowOpsAPITester:
             return False
 
     def test_upload_invalid_file(self):
-        """Test POST /api/upload with invalid file (not CSV)"""
+        """Test POST /api/v1/upload with invalid file (not CSV)"""
         try:
             # Create a temporary text file
             with open("/tmp/test.txt", "w") as f:
@@ -69,22 +92,57 @@ class GlowOpsAPITester:
             
             with open("/tmp/test.txt", 'rb') as f:
                 files = {'file': ('test.txt', f, 'text/plain')}
-                response = requests.post(f"{self.api_url}/upload", files=files, timeout=10)
+                response = requests.post(f"{self.api_v1_url}/upload", files=files, timeout=10)
             
-            success = response.status_code == 200 and response.json().get("success") == False
-            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code == 200 else f"Status: {response.status_code}"
+            success = response.status_code == 400 and response.json().get("success") == False
+            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code in [400, 200] else f"Status: {response.status_code}"
             self.log_test("Upload Invalid File", success, details)
             return success
         except Exception as e:
             self.log_test("Upload Invalid File", False, str(e))
             return False
 
-    def test_get_products_basic(self):
-        """Test GET /api/products returns products"""
+    def test_upload_empty_csv(self):
+        """Test POST /api/v1/upload with empty CSV"""
         try:
-            response = requests.get(f"{self.api_url}/products", timeout=10)
+            # Create empty CSV
+            with open("/tmp/empty.csv", "w") as f:
+                f.write("")
+            
+            with open("/tmp/empty.csv", 'rb') as f:
+                files = {'file': ('empty.csv', f, 'text/csv')}
+                response = requests.post(f"{self.api_v1_url}/upload", files=files, timeout=10)
+            
+            success = response.status_code == 400 and response.json().get("success") == False
+            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code in [400, 200] else f"Status: {response.status_code}"
+            self.log_test("Upload Empty CSV", success, details)
+            return success
+        except Exception as e:
+            self.log_test("Upload Empty CSV", False, str(e))
+            return False
+
+    def test_upload_no_file(self):
+        """Test POST /api/v1/upload with no file"""
+        try:
+            response = requests.post(f"{self.api_v1_url}/upload", timeout=10)
+            success = response.status_code == 400 and response.json().get("success") == False
+            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code in [400, 200] else f"Status: {response.status_code}"
+            self.log_test("Upload No File", success, details)
+            return success
+        except Exception as e:
+            self.log_test("Upload No File", False, str(e))
+            return False
+
+    def test_get_products_basic(self):
+        """Test GET /api/v1/data returns products"""
+        try:
+            response = requests.get(f"{self.api_v1_url}/data", timeout=10)
             success = response.status_code == 200 and "products" in response.json()
-            details = f"Status: {response.status_code}, Products count: {len(response.json().get('products', []))}" if success else f"Status: {response.status_code}"
+            if success:
+                data = response.json()
+                details = f"Status: {response.status_code}, Products: {len(data.get('products', []))}, Categories: {len(data.get('categories', []))}, Total: {data.get('total', 0)}"
+            else:
+                details = f"Status: {response.status_code}"
             self.log_test("Get Products Basic", success, details)
             return success, response.json() if success else {}
         except Exception as e:
@@ -92,9 +150,9 @@ class GlowOpsAPITester:
             return False, {}
 
     def test_get_products_sorted(self):
-        """Test GET /api/products?sort_by=sales&sort_order=desc"""
+        """Test GET /api/v1/data?sort_by=sales&sort_order=desc"""
         try:
-            response = requests.get(f"{self.api_url}/products?sort_by=sales&sort_order=desc", timeout=10)
+            response = requests.get(f"{self.api_v1_url}/data?sort_by=sales&sort_order=desc", timeout=10)
             success = response.status_code == 200 and "products" in response.json()
             
             if success:
@@ -103,7 +161,7 @@ class GlowOpsAPITester:
                 if len(products) > 1:
                     sorted_correctly = all(products[i]["sales"] >= products[i+1]["sales"] for i in range(len(products)-1))
                     success = sorted_correctly
-                    details = f"Status: {response.status_code}, Sorted correctly: {sorted_correctly}"
+                    details = f"Status: {response.status_code}, Sorted correctly: {sorted_correctly}, First sales: {products[0]['sales'] if products else 'N/A'}"
                 else:
                     details = f"Status: {response.status_code}, Products count: {len(products)}"
             else:
@@ -116,16 +174,16 @@ class GlowOpsAPITester:
             return False
 
     def test_get_products_search(self):
-        """Test GET /api/products?search=Lipstick"""
+        """Test GET /api/v1/data?search=Lip"""
         try:
-            response = requests.get(f"{self.api_url}/products?search=Lipstick", timeout=10)
+            response = requests.get(f"{self.api_v1_url}/data?search=Lip", timeout=10)
             success = response.status_code == 200 and "products" in response.json()
             
             if success:
                 products = response.json().get("products", [])
-                # Check if all products contain "Lipstick" in name
+                # Check if all products contain "Lip" in name
                 if products:
-                    search_works = all("lipstick" in product["product_name"].lower() for product in products)
+                    search_works = all("lip" in product["productName"].lower() for product in products)
                     success = search_works
                     details = f"Status: {response.status_code}, Search works: {search_works}, Found: {len(products)}"
                 else:
@@ -140,20 +198,20 @@ class GlowOpsAPITester:
             return False
 
     def test_get_products_category_filter(self):
-        """Test GET /api/products?category=Skincare"""
+        """Test GET /api/v1/data?category=Eyes"""
         try:
-            response = requests.get(f"{self.api_url}/products?category=Skincare", timeout=10)
+            response = requests.get(f"{self.api_v1_url}/data?category=Eyes", timeout=10)
             success = response.status_code == 200 and "products" in response.json()
             
             if success:
                 products = response.json().get("products", [])
-                # Check if all products are in Skincare category
+                # Check if all products are in Eyes category
                 if products:
-                    category_filter_works = all(product["category"] == "Skincare" for product in products)
+                    category_filter_works = all(product["category"] == "Eyes" for product in products)
                     success = category_filter_works
                     details = f"Status: {response.status_code}, Category filter works: {category_filter_works}, Found: {len(products)}"
                 else:
-                    details = f"Status: {response.status_code}, No Skincare products found"
+                    details = f"Status: {response.status_code}, No Eyes products found"
             else:
                 details = f"Status: {response.status_code}"
             
@@ -164,9 +222,9 @@ class GlowOpsAPITester:
             return False
 
     def test_get_analysis(self):
-        """Test GET /api/analysis returns analysis results"""
+        """Test POST /api/v1/analyze returns analysis results"""
         try:
-            response = requests.get(f"{self.api_url}/analysis", timeout=10)
+            response = requests.post(f"{self.api_v1_url}/analyze", timeout=10)
             success = response.status_code == 200
             
             if success:
@@ -176,10 +234,10 @@ class GlowOpsAPITester:
                     details = f"Status: {response.status_code}, No data for analysis"
                 else:
                     # Check required fields
-                    required_fields = ["total_revenue", "best_category", "inventory_risk", "top_products", "low_stock_items", "category_sales"]
+                    required_fields = ["totalRevenue", "bestCategory", "inventoryRisk", "topProducts", "lowStockItems", "categorySales"]
                     has_all_fields = all(field in data for field in required_fields)
                     success = has_all_fields
-                    details = f"Status: {response.status_code}, Has all fields: {has_all_fields}, Revenue: {data.get('total_revenue', 'N/A')}"
+                    details = f"Status: {response.status_code}, Has all fields: {has_all_fields}, Revenue: {data.get('totalRevenue', 'N/A')}"
             else:
                 details = f"Status: {response.status_code}"
             
@@ -189,10 +247,26 @@ class GlowOpsAPITester:
             self.log_test("Get Analysis", False, str(e))
             return False
 
-    def test_delete_products(self):
-        """Test DELETE /api/products clears all data"""
+    def test_analysis_no_data(self):
+        """Test POST /api/v1/analyze with no data returns error"""
         try:
-            response = requests.delete(f"{self.api_url}/products", timeout=10)
+            # First clear data
+            requests.delete(f"{self.api_v1_url}/data", timeout=10)
+            
+            # Then try analysis
+            response = requests.post(f"{self.api_v1_url}/analyze", timeout=10)
+            success = response.status_code == 400 and response.json().get("success") == False
+            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code in [400, 200] else f"Status: {response.status_code}"
+            self.log_test("Analysis No Data", success, details)
+            return success
+        except Exception as e:
+            self.log_test("Analysis No Data", False, str(e))
+            return False
+
+    def test_delete_products(self):
+        """Test DELETE /api/v1/data clears all data"""
+        try:
+            response = requests.delete(f"{self.api_v1_url}/data", timeout=10)
             success = response.status_code == 200 and response.json().get("success") == True
             details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code == 200 else f"Status: {response.status_code}"
             self.log_test("Delete Products", success, details)
@@ -201,21 +275,35 @@ class GlowOpsAPITester:
             self.log_test("Delete Products", False, str(e))
             return False
 
+    def test_404_route(self):
+        """Test 404 route returns structured error"""
+        try:
+            response = requests.get(f"{self.api_v1_url}/nonexistent", timeout=10)
+            success = response.status_code == 404 and response.json().get("success") == False
+            details = f"Status: {response.status_code}, Response: {response.json()}" if response.status_code == 404 else f"Status: {response.status_code}"
+            self.log_test("404 Route", success, details)
+            return success
+        except Exception as e:
+            self.log_test("404 Route", False, str(e))
+            return False
+
     def run_all_tests(self):
         """Run all backend API tests"""
-        print("🧪 Starting GlowOps Backend API Tests")
-        print("=" * 50)
+        print("🧪 Starting GlowOps Backend API Tests (Node.js Express)")
+        print("=" * 60)
         
-        # Test health check first
+        # Test health checks first
         if not self.test_health_check():
-            print("\n❌ Health check failed - stopping tests")
+            print("\n❌ Basic health check failed - stopping tests")
             return False
         
-        # Upload test data
-        upload_success = self.test_upload_valid_csv()
+        self.test_health_endpoint()
         
-        # Test invalid upload
+        # Test upload scenarios
+        upload_success = self.test_upload_valid_csv()
         self.test_upload_invalid_file()
+        self.test_upload_empty_csv()
+        self.test_upload_no_file()
         
         # Only test data-dependent endpoints if upload succeeded
         if upload_success:
@@ -227,11 +315,17 @@ class GlowOpsAPITester:
         else:
             print("\n⚠️  Skipping data-dependent tests due to upload failure")
         
+        # Test analysis with no data
+        self.test_analysis_no_data()
+        
+        # Test 404 handling
+        self.test_404_route()
+        
         # Test delete (cleanup)
         self.test_delete_products()
         
         # Print summary
-        print("\n" + "=" * 50)
+        print("\n" + "=" * 60)
         print(f"📊 Tests Summary: {self.tests_passed}/{self.tests_run} passed")
         
         if self.tests_passed == self.tests_run:

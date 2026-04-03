@@ -188,6 +188,11 @@ export default function DataUploadPage() {
                 {result.success ? 'Upload Successful' : 'Upload Failed'}
               </p>
               <p className="text-xs text-slate-600 mt-0.5">{result.message}</p>
+              {result.skippedRows > 0 && (
+                <p className="text-xs text-amber-600 mt-1">
+                  {result.skippedRows} row(s) skipped due to validation errors
+                </p>
+              )}
             </div>
           </div>
         )}

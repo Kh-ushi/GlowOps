@@ -26,7 +26,7 @@ export default function AnalysisPage() {
   const runAnalysis = async () => {
     setLoading(true);
     try {
-      const data = await api.getAnalysis();
+      const data = await api.runAnalysis();
       if (data.success === false) {
         toast.error(data.message || 'No data available');
         setHasRun(true);
@@ -36,8 +36,11 @@ export default function AnalysisPage() {
         setHasRun(true);
         toast.success('Analysis complete');
       }
-    } catch {
-      toast.error('Failed to run analysis');
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to run analysis';
+      toast.error(msg);
+      setHasRun(true);
+      setAnalysis(null);
     } finally {
       setLoading(false);
     }
@@ -141,7 +144,7 @@ export default function AnalysisPage() {
     );
   }
 
-  const risk = riskColors[analysis.inventory_risk] || riskColors.Low;
+  const risk = riskColors[analysis.inventoryRisk] || riskColors.Low;
 
   return (
     <div className="animate-fade-in" data-testid="analysis-page">
@@ -152,7 +155,7 @@ export default function AnalysisPage() {
             Analysis
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            {analysis.total_products} products across {analysis.total_categories} categories
+            {analysis.totalProducts} products across {analysis.totalCategories} categories
           </p>
         </div>
         <Button
@@ -178,7 +181,7 @@ export default function AnalysisPage() {
             </span>
           </div>
           <p className="font-mono text-3xl lg:text-4xl font-medium tracking-tight text-slate-900" data-testid="total-revenue-value">
-            {formatCurrency(analysis.total_revenue)}
+            {formatCurrency(analysis.totalRevenue)}
           </p>
         </div>
 
@@ -191,10 +194,10 @@ export default function AnalysisPage() {
             </span>
           </div>
           <p className="text-lg font-medium text-slate-900 tracking-tight" style={{ fontFamily: 'Manrope, sans-serif' }} data-testid="best-category-value">
-            {analysis.best_category}
+            {analysis.bestCategory}
           </p>
           <p className="font-mono text-sm text-slate-500 mt-1">
-            {formatCurrency(analysis.best_category_sales)}
+            {formatCurrency(analysis.bestCategorySales)}
           </p>
         </div>
 
@@ -208,10 +211,10 @@ export default function AnalysisPage() {
           </div>
           <div className="flex items-center gap-3">
             <Badge className={`rounded-sm text-xs font-semibold ${risk.bg} ${risk.text} border-none hover:${risk.bg}`} data-testid="inventory-risk-value">
-              {analysis.inventory_risk}
+              {analysis.inventoryRisk}
             </Badge>
             <span className="text-xs text-slate-500">
-              {analysis.low_stock_items.length} item{analysis.low_stock_items.length !== 1 ? 's' : ''} below threshold
+              {analysis.lowStockItems.length} item{analysis.lowStockItems.length !== 1 ? 's' : ''} below threshold
             </span>
           </div>
         </div>
@@ -225,11 +228,11 @@ export default function AnalysisPage() {
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-medium text-slate-900">{analysis.total_products}</span>
+            <span className="font-mono text-3xl font-medium text-slate-900">{analysis.totalProducts}</span>
             <span className="text-xs text-slate-500">products</span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            {analysis.total_categories} categories
+            {analysis.totalCategories} categories
           </p>
         </div>
 
@@ -242,14 +245,14 @@ export default function AnalysisPage() {
             </span>
           </div>
           <div className="space-y-4">
-            {analysis.top_products.map((product, i) => (
+            {analysis.topProducts.map((product, i) => (
               <div key={i} className="flex items-start gap-3" data-testid={`top-product-${i + 1}`}>
                 <span className="font-mono text-3xl font-light text-slate-200 leading-none select-none">
                   {i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-slate-800 truncate">
-                    {product.product_name}
+                    {product.productName}
                   </p>
                   <p className="text-xs text-slate-500">{product.category}</p>
                   <p className="font-mono text-sm font-medium text-[#0F5B5D] mt-1">
@@ -271,7 +274,7 @@ export default function AnalysisPage() {
           </div>
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={analysis.category_sales} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+              <BarChart data={analysis.categorySales} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                 <XAxis
                   dataKey="category"
@@ -297,7 +300,7 @@ export default function AnalysisPage() {
                   }}
                 />
                 <Bar dataKey="sales" radius={[2, 2, 0, 0]} maxBarSize={48}>
-                  {analysis.category_sales.map((_, i) => (
+                  {analysis.categorySales.map((_, i) => (
                     <Cell
                       key={i}
                       fill={i === 0 ? '#0F5B5D' : '#2A6E6F'}
@@ -318,15 +321,15 @@ export default function AnalysisPage() {
               Low Stock Alerts
             </span>
           </div>
-          {analysis.low_stock_items.length === 0 ? (
+          {analysis.lowStockItems.length === 0 ? (
             <p className="text-sm text-slate-500">All items are sufficiently stocked</p>
           ) : (
             <div className="space-y-3 max-h-[200px] overflow-y-auto">
-              {analysis.low_stock_items.map((item, i) => (
+              {analysis.lowStockItems.map((item, i) => (
                 <div key={i} className="flex items-center justify-between" data-testid={`low-stock-item-${i}`}>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-[#D93838] font-medium truncate">
-                      {item.product_name}
+                      {item.productName}
                     </p>
                     <p className="text-xs text-slate-500">{item.category}</p>
                   </div>
