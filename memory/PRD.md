@@ -4,41 +4,53 @@
 Production-ready internal workflow dashboard for a cosmetics company. Named "GlowOps Dashboard" with modern minimal design using teal + charcoal palette.
 
 ## Architecture
-- **Backend**: FastAPI + MongoDB (Motor async driver)
+- **Backend**: Node.js Express with clean architecture (routes -> controllers -> services -> utils)
 - **Frontend**: React + Tailwind + Shadcn UI + Recharts
-- **Database**: MongoDB (products collection)
+- **Database**: MongoDB with write-through in-memory cache
+- **Migration**: Replaced original FastAPI backend with Node.js Express
 
-## User Personas
-- Internal operations team managing cosmetics inventory
-- Data analysts running sales analysis reports
-- Inventory managers monitoring stock levels
+## Backend Architecture (Node.js Express)
+```
+src/
+  config/       - Environment config, MongoDB connection
+  routes/       - Express route definitions (upload, data, analyze, health)
+  controllers/  - Request handling logic
+  services/     - Business logic (dataStore with cache, analysisService)
+  utils/        - CSV parser, response helpers
+  middlewares/  - Error handler, request logger, file validator
+```
 
-## Core Requirements
-1. CSV data upload and processing
-2. Sortable/filterable product data table
-3. Comprehensive analysis dashboard with 6 metrics
+## API Endpoints
+- `POST /api/v1/upload` - CSV upload with validation + precomputed analysis cache
+- `GET /api/v1/data` - Products with search, category filter, sorting
+- `POST /api/v1/analyze` - O(n) analysis computation (cached from upload)
+- `DELETE /api/v1/data` - Clear all data
+- `GET /api/health` - Health check with uptime
 
-## What's Been Implemented (Feb 2026)
-- **Data Upload Page**: Drag-and-drop CSV upload with validation, success/error feedback
-- **Dashboard Page**: Full data table with column sorting, search filter, category dropdown, low stock highlighting
-- **Analysis Page**: Bento grid with Total Revenue, Best Category, Inventory Risk (H/M/L), Top 3 Products, Category Sales bar chart, Low Stock Alerts
-- **Layout**: Dark charcoal sidebar, glass topbar, professional Swiss design aesthetic
-- **Backend API**: POST /api/upload, GET /api/products, GET /api/analysis, DELETE /api/products
-- **Design**: Manrope + IBM Plex Sans fonts, teal #0F5B5D accent, 1px borders, no shadows
+## Data Schema
+```json
+{ productName: string, category: string, price: number, sales: number, stock: number, date: string }
+```
+
+## Features Implemented (Apr 2026)
+- Write-through cache (MongoDB persistence + in-memory reads)
+- O(n) single-pass analysis (top 3, low stock, category sales, revenue, risk)
+- Rate limiting (100 req/min/IP)
+- Structured JSON error responses
+- Multer file validation middleware
+- Morgan request logging
+- Configurable LOW_STOCK_THRESHOLD via .env
+- Precomputed analysis cache on upload
 
 ## Prioritized Backlog
-### P0 - Complete
-- All core features implemented and tested (100% pass rate)
-
 ### P1 - Next Phase
 - Data export (CSV/PDF report generation)
-- Date range filtering on dashboard
-- Product detail view/edit capabilities
+- Date range filtering
 - Pagination for large datasets
+- WebSocket for real-time updates
 
 ### P2 - Future
-- Multi-file upload support
+- Authentication & RBAC
+- Multi-file upload
 - Historical data comparison
-- Automated email alerts for low stock
-- User authentication & role-based access
-- Dashboard customization (drag-and-drop widgets)
+- Automated email alerts
