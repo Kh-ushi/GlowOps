@@ -4,7 +4,6 @@ const response = require('../utils/responseHelper');
 
 async function runAnalysis(req, res, next) {
   try {
-    // Check cache first
     let analysis = getCachedAnalysis();
 
     if (!analysis) {
@@ -14,6 +13,16 @@ async function runAnalysis(req, res, next) {
       }
       analysis = analyzeProducts(data);
       setCachedAnalysis(analysis);
+    }
+
+    // Emit Socket.IO event
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('analysis_ready', {
+        message: 'Analysis complete',
+        analyzedBy: req.user?.email || 'unknown',
+        timestamp: new Date().toISOString(),
+      });
     }
 
     return response.success(res, analysis);

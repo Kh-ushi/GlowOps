@@ -1,4 +1,11 @@
 import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { LogOut, User } from 'lucide-react';
 
 const pageTitles = {
   '/': 'Dashboard',
@@ -8,6 +15,7 @@ const pageTitles = {
 
 export default function Topbar() {
   const location = useLocation();
+  const { user, logout } = useAuth();
   const pageTitle = pageTitles[location.pathname] || 'Dashboard';
 
   return (
@@ -28,11 +36,46 @@ export default function Topbar() {
             {pageTitle}
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-sm bg-slate-200 flex items-center justify-center">
-            <span className="text-xs font-semibold text-slate-600">OP</span>
-          </div>
-        </div>
+
+        {user && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="flex items-center gap-2.5 hover:bg-slate-50 px-2 py-1.5 rounded-sm transition-colors"
+                data-testid="user-menu-trigger"
+              >
+                <Badge
+                  variant="outline"
+                  className={`rounded-sm text-[10px] border-slate-200 ${
+                    user.role === 'admin' ? 'text-[#0F5B5D] bg-[#E0F2F2]' : 'text-slate-600'
+                  }`}
+                >
+                  {user.role}
+                </Badge>
+                <div className="w-7 h-7 rounded-sm bg-[#0F5B5D] flex items-center justify-center">
+                  <span className="text-[10px] font-bold text-white uppercase">
+                    {user.name ? user.name.slice(0, 2) : user.email.slice(0, 2)}
+                  </span>
+                </div>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 rounded-sm">
+              <DropdownMenuLabel className="font-normal">
+                <p className="text-sm font-medium text-slate-800">{user.name || 'User'}</p>
+                <p className="text-xs text-slate-500">{user.email}</p>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={logout}
+                className="text-[#D93838] focus:text-[#D93838] cursor-pointer"
+                data-testid="logout-button"
+              >
+                <LogOut size={14} />
+                Sign Out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </header>
   );

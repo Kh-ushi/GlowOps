@@ -18,12 +18,21 @@ async function uploadCSV(req, res, next) {
       });
     }
 
-    // Write-through: store in MongoDB + memory
     await storeData(records);
 
-    // Precompute analysis and cache
     const analysis = analyzeProducts(records);
     setCachedAnalysis(analysis);
+
+    // Emit Socket.IO event
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('data_uploaded', {
+        count: records.length,
+        message: `${records.length} products uploaded`,
+        uploadedBy: req.user?.email || 'unknown',
+        timestamp: new Date().toISOString(),
+      });
+    }
 
     return response.success(res, {
       message: `Successfully processed ${records.length} records`,

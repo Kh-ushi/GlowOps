@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,10 +12,12 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowUpDown, ArrowUp, ArrowDown, Search, Package, Trash2 } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, Search, Package, Trash2, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +66,21 @@ export default function DashboardPage() {
       fetchProducts();
     } catch {
       toast.error('Failed to clear data');
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const res = await api.exportData('data');
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `glowops-data-${Date.now()}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toast.success('Export downloaded');
+    } catch {
+      toast.error('Export failed');
     }
   };
 
@@ -125,16 +143,30 @@ export default function DashboardPage() {
           </p>
         </div>
         {products.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClear}
-            className="text-[#D93838] border-slate-200 hover:bg-red-50 hover:border-red-200 rounded-sm"
-            data-testid="clear-data-button"
-          >
-            <Trash2 size={14} />
-            Clear Data
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              className="border-slate-200 rounded-sm"
+              data-testid="export-data-button"
+            >
+              <Download size={14} />
+              Export CSV
+            </Button>
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClear}
+                className="text-[#D93838] border-slate-200 hover:bg-red-50 hover:border-red-200 rounded-sm"
+                data-testid="clear-data-button"
+              >
+                <Trash2 size={14} />
+                Clear Data
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

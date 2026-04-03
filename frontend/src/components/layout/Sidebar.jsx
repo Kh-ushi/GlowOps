@@ -1,13 +1,17 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 import { LayoutDashboard, Upload, BarChart3 } from 'lucide-react';
 
 const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/upload', label: 'Data Upload', icon: Upload },
-  { to: '/analysis', label: 'Analysis', icon: BarChart3 },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'viewer'] },
+  { to: '/upload', label: 'Data Upload', icon: Upload, roles: ['admin'] },
+  { to: '/analysis', label: 'Analysis', icon: BarChart3, roles: ['admin'] },
 ];
 
 export default function Sidebar() {
+  const { user } = useAuth();
+  const userRole = user?.role || 'viewer';
+
   return (
     <aside className="sidebar" data-testid="sidebar">
       <div className="px-6 py-5 border-b border-white/10">
@@ -27,7 +31,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="flex flex-col mt-4 px-2" data-testid="sidebar-nav">
-        {navItems.map(({ to, label, icon: Icon }) => (
+        {navItems.filter((item) => item.roles.includes(userRole)).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

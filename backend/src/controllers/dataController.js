@@ -3,7 +3,7 @@ const response = require('../utils/responseHelper');
 
 async function getProducts(req, res, next) {
   try {
-    const { search, category, sort_by, sort_order } = req.query;
+    const { search, category, sort_by, sort_order, page = '1', limit = '50' } = req.query;
 
     let data = await getData();
 
@@ -29,12 +29,25 @@ async function getProducts(req, res, next) {
       });
     }
 
+    const total = data.length;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, Math.min(500, parseInt(limit, 10) || 50));
+    const totalPages = Math.ceil(total / limitNum);
+    const offset = (pageNum - 1) * limitNum;
+    const paginatedData = data.slice(offset, offset + limitNum);
+
     const categories = await getCategories();
 
     return response.success(res, {
-      products: data,
+      products: paginatedData,
       categories,
-      total: data.length,
+      total,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        total,
+      },
     });
   } catch (err) {
     next(err);
